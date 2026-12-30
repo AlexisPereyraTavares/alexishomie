@@ -245,7 +245,7 @@ function mkVideo(src,poster){
   const n=vname(src),m=MAN[n],v=document.createElement('video');
   v.controls=true;v.playsInline=true;v.poster=poster;
   const MS=window.ManagedMediaSource||window.MediaSource;
-  const seq=()=>{let i=0;v.src=purl(n,0);v.onended=()=>{if(++i<m.p.length){v.src=purl(n,i);v.play().catch(()=>{})}};v._kill=()=>{v.pause();v.removeAttribute('src');v.load()}};
+  const seq=()=>{let i=0;const q='?r='+Date.now();v.src=purl(n,0)+q;v.onended=()=>{if(++i<m.p.length){v.src=purl(n,i)+q;v.play().catch(()=>{})}};v._kill=()=>{v.pause();v.removeAttribute('src');v.load()}};
   if(A||!m||!MS||!MS.isTypeSupported(m.c)){seq();return v}
   const P=m.p,N=P.length,end=i=>i+1<N?P[i+1]:m.d;
   const ms=new MS();if(window.ManagedMediaSource)v.disableRemotePlayback=true;
@@ -368,9 +368,12 @@ if(hover&&!calm){$$('.clip').forEach(c=>{const p=$('.pic',c);c.addEventListener(
 if(!calm){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.2});$$('.wall,.about').forEach(e=>io.observe(e))}
 
 /* Vista previa al pasar el mouse */
-if(hover)$$('.clip[data-k=video]').forEach(c=>{let v;
-  c.onmouseenter=()=>{if(!v){v=document.createElement('video');v.className='pv';v.muted=v.loop=v.playsInline=true;v.src=clipUrl(c.dataset.id);v.onplaying=()=>c.classList.add('playing');$('.pic',c).append(v)}v.play().catch(()=>{})};
-  c.onmouseleave=()=>{v&&v.pause();c.classList.remove('playing')}});
+const drop=v=>{v.pause();v.removeAttribute('src');v.load();v.remove()},pvs=new Set;
+if(hover)$$('.clip[data-k=video]').forEach(c=>{let v,w;const off=()=>{clearTimeout(w);c.classList.remove('playing');if(v){drop(v);v=null}pvs.delete(off)};
+  c.onmouseenter=()=>{off();w=setTimeout(()=>{v=document.createElement('video');v.className='pv';v.muted=v.loop=v.playsInline=true;v.src=clipUrl(c.dataset.id);v.onplaying=()=>c.classList.add('playing');$('.pic',c).append(v);v.play().catch(()=>{});pvs.add(off)},140)};
+  c.onmouseleave=off;c.addEventListener('click',off)});
+/* Portadas sacadas de un video: se guarda el cuadro y se suelta la descarga */
+$$('video[preload=metadata]').forEach(v=>{const f=()=>{if(v.readyState<2||!v.videoWidth)return;const k=document.createElement('canvas');k.width=v.videoWidth/2;k.height=v.videoHeight/2;k.style.cssText='display:block;width:100%;height:100%;object-fit:cover';k.getContext('2d').drawImage(v,0,0,k.width,k.height);v.replaceWith(k);drop(v)};v.preload='auto';v.addEventListener('seeked',f);v.addEventListener('loadeddata',()=>setTimeout(f,900))});
 
 /* Muro de flyers */
 const slats=$$('.slat');
@@ -402,7 +405,7 @@ function shut(){if(closing||!dlg.open)return;const el=stage.firstElementChild;if
   const o=$$('[data-open]').find(x=>x.dataset.id===list[at]),t=o&&($('.pic',o)||o),f=t&&t.getBoundingClientRect(),ok=f&&f.width>4&&f.bottom>0&&f.top<innerHeight,b=el.getBoundingClientRect(),op={duration:340,easing:'cubic-bezier(.5,0,.2,1)',fill:'forwards'};
   const a=[el.animate([{transform:'none',opacity:1},{transform:ok?fly(b,f):'scale(.6)',opacity:ok?1:0}],op),dlg.animate([{backgroundColor:'#000'},{backgroundColor:'#0000'}],op)];
   setTimeout(()=>{closing=false;dlg.close();a.forEach(x=>x.cancel())},330)}
-function open_(id,ids,from){list=ids;at=ids.indexOf(id);mons.forEach(o=>o.v&&o.v.pause());dlg.showModal();document.documentElement.style.overflow='hidden';calm||dlg.animate([{backgroundColor:'#0000'},{backgroundColor:'#000'}],{duration:380});show(0,from)}
+function open_(id,ids,from){[...pvs].forEach(f=>f());list=ids;at=ids.indexOf(id);mons.forEach(o=>o.v&&o.v.pause());dlg.showModal();document.documentElement.style.overflow='hidden';calm||dlg.animate([{backgroundColor:'#0000'},{backgroundColor:'#000'}],{duration:380});show(0,from)}
 const step=d=>{at=(at+d+list.length)%list.length;show(d)};
 $$('[data-open]').forEach(c=>c.onclick=()=>{const s=c.closest('section');open_(c.dataset.id,[...new Set($$('[data-open]',s).map(x=>x.dataset.id))],($('.pic',c)||c).getBoundingClientRect())});
 $('.prev').onclick=()=>step(-1);$('.next').onclick=()=>step(1);$('.close').onclick=shut;dlg.oncancel=e=>{e.preventDefault();shut()};
